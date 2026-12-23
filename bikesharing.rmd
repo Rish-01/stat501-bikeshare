@@ -1,0 +1,176 @@
+---
+title: "bike_sharing"
+output: html_document
+date: "2026-12-23"
+---
+
+```{r}
+url <- "https://archive.ics.uci.edu/static/public/275/bike+sharing+dataset.zip"
+
+download.file(url, "bike_sharing.zip", mode = "wb")
+
+# Unzip
+unzip("bike_sharing.zip", exdir = "bike_sharing")
+
+# Load datasets
+day <- read.csv("bike_sharing/day.csv")
+hour <- read.csv("bike_sharing/hour.csv")
+
+```
+```{r}
+head(day)
+```
+# Exploratory Data Analysis
+
+```{r}
+
+```
+
+
+# Simple Linear Regression
+
+```{r}
+model <- lm(cnt ~ temp, data = day)
+
+plot(day$temp, day$cnt,
+     main = "Temperature vs Daily Bike Rentals",
+     xlab = "Temperature (Normalized)",
+     ylab = "Number of Daily Rentals",
+     pch = 19,
+     col = "steelblue")
+
+# Add regression line
+abline(model, col = "red", lwd = 2)
+```
+The above plot shows a positive relationship. There is some variance in the Number of Daily Rentals but overall shows a moderate linear relationship.
+
+## Check for Assumptions
+
+### Q-Q plot of residuals to check for normality
+
+```{r}
+# Extract residuals
+res <- residuals(model)
+
+# Q-Q plot
+qqnorm(res,
+       main = "Normal Q-Q Plot of Residuals",
+       pch = 19,
+       col = "steelblue")
+
+# Add reference line
+qqline(res, col = "red", lwd = 2)
+```
+
+Normality assumption: The normal Q-Q plot was examined to assess whether the regression residuals approximately follow a normal distribution. The assumption is considered reasonable if the residual points lie approximately along the reference line, without substantial systematic deviations.
+
+### Residual vs Fitted plot to check for constant variance
+
+```{r}
+# Extract fitted values
+fitted_values <- fitted(model)
+
+hist(res,
+     main = "Histogram of Regression Residuals",
+     xlab = "Residuals",
+     ylab = "Frequency",
+     col = "skyblue",
+     border = "white")
+
+# Residuals vs fitted plot
+plot(fitted_values, residuals(model),
+     main = "Residuals vs Fitted Values",
+     xlab = "Fitted Values",
+     ylab = "Residuals",
+     pch = 19,
+     col = "steelblue")
+
+# Add horizontal reference line
+abline(h = 0, col = "red", lwd = 2)
+```
+The residuals versus fitted values plot was examined to assess whether the residual variance remains approximately constant across fitted values. The assumption is considered reasonable if the residuals are randomly scattered around zero without a discernible funnel-shaped pattern or other systematic structure.
+
+Based on the diagnostic plots, the normality and constant variance assumptions are reasonably satisfied. 
+
+```{r}
+# Display regression results
+summary(model)
+```
+## The Three tests for model performance
+
+### F-test
+
+\[
+H_0: \beta_1 = 0
+\]
+
+\[
+H_1: \beta_1 \neq 0
+\]
+
+From the output:
+- F-statistic = 473.5
+- p-value = less than \(2.2 \times 10^{-16}\)
+- Significance level = 0.05
+
+Since the p-value is considerably smaller than 0.05, we reject the null hypothesis.
+
+There is strong statistical evidence that the regression model is significant. In other words, including temperature significantly improves our ability to explain daily bike rentals compared with a model that only uses the intercept.
+
+### Slope t-test
+
+Hypotheses:
+\[
+H_0: \beta_1 = 0
+\]
+
+\[
+H_1: \beta_1 \neq 0
+\]
+
+- The p-value is less than 0.05, so we reject the null hypothesis.
+- There is strong statistical evidence that temperature is associated with daily bike rentals.
+
+### R-squared: Goodness of fit
+
+An R-squared of 0.3937 suggests moderate explanatory power.Temperature explains approximately 39.37% of the variation in daily bike rentals.
+
+Other factors, such as season, humidity, weather conditions, holidays, and working days, may help explain the remaining variation.
+
+# Confidence intervals
+
+Null hypothesis:
+\[
+H_0: \mu_1 = \mu_2
+\]
+
+Alternative hypothesis:
+\[
+H_1: \mu_1 \neq \mu_2
+\]
+
+```{r}
+# 95% confidence interval for difference in means
+result <- t.test(cnt ~ workingday,
+                 data = day,
+                 conf.level = 0.95,
+                 var.equal = FALSE)
+
+print(result)
+```
+p-value = 0.1101 > 0.05
+
+There is insufficient statistical evidence to conclude that average daily bike rentals differ between working and non-working days.
+
+The 95% confidence interval is given by:
+ -567.23982   57.93748
+ 
+ Since 0 is contained in the interval, we can conclude that there is insufficient evidence that the average daily bike rentals differ between working and non-working days.
+ 
+# one-way ANOVA
+ 
+```{r}
+
+```
+
+
