@@ -170,7 +170,136 @@ The 95% confidence interval is given by:
 # one-way ANOVA
  
 ```{r}
+day$season <- factor(day$season,
+                     levels = c(1, 2, 3, 4),
+                     labels = c("Winter", "Spring",
+                                "Summer", "Fall"))
+
+day <- day[order(as.Date(day$dteday)), ]
+
+```
+# Descriptive statistics
+
+```{r}
+library(mosaic)
+
+favstats(~cnt | season, data = day)
+```
+
+# Seasonal boxplot
+
+```{r}
+boxplot(cnt ~ season,
+        data = day,
+        main = "Daily Bike Rentals by Season",
+        xlab = "Season",
+        ylab = "Number of Daily Rentals",
+        col = c("lightblue", "lightgreen",
+                "gold", "orange"))
+```
+# ANOVA F-test
+```{r}
+
+season_mod <- aov(cnt ~ season, data = day)
+
+summary(season_mod)
+```
+# Tukey post-hoc test
+
+```{r}
+SeasonHSD <- TukeyHSD(season_mod, "season")
+
+SeasonHSD
+
+plot(SeasonHSD, las = 1)
 
 ```
 
+# Normality of residuals
+```{r}
+res_anova <- residuals(season_mod)
 
+qqnorm(res_anova,
+       main = "Normal Q-Q Plot of ANOVA Residuals",
+       pch = 19,
+       col = "steelblue")
+
+qqline(res_anova, col = "red", lwd = 2)
+```
+# Histogram of residuals
+
+```{r}
+hist(res_anova,
+     main = "Histogram of ANOVA Residuals",
+     xlab = "Residuals",
+     col = "skyblue",
+     border = "white")
+```
+# Equal variance
+
+```{r}
+# Standard deviation for each season
+sds <- tapply(day$cnt, day$season, sd)
+
+sds
+
+# Ratio of largest to smallest standard deviation
+ratio <- max(sds) / min(sds)
+
+ratio
+
+# Formal equal variance test
+fligner.test(cnt ~ season, data = day)
+```
+
+# Welch's ANOVA
+
+```{r}
+oneway.test(cnt ~ season,
+            data = day,
+            var.equal = FALSE)
+```
+# pair compairsons , w/o assumption of equal variacne 
+```{r}
+pairwise.t.test(day$cnt,
+                day$season,
+                pool.sd = FALSE,
+                p.adjust.method = "holm")
+```
+# Scattered plot for temp
+
+```{r}
+xyplot(cnt ~ temp, data = day,
+       main = "Temperature vs. Daily Bike Rentals",
+       xlab = "Normalized Temperature",
+       ylab = "Daily Bike Rentals")
+```
+# Scattered plot for wind
+
+```{r}
+xyplot(cnt ~ windspeed, data = day,
+       main = "windspeed vs. Daily Bike Rentals",
+       xlab = "Normalized windspeed",
+       ylab = "Daily Bike Rentals")
+```
+
+# Scattered plot for humidity
+
+```{r}
+xyplot(cnt ~ hum, data = day,
+       main = "hum vs. Daily Bike Rentals",
+       xlab = "Normalized hum",
+       ylab = "Daily Bike Rentals")
+```
+
+# exam the corrlation coeffcient matix 
+
+```{r}
+cor(day[, c("temp", "hum", "windspeed", "cnt")])
+
+xyplot(cnt ~ temp, data = day)
+
+xyplot(cnt ~ hum, data = day)
+
+xyplot(cnt ~ windspeed, data = day)
+```
