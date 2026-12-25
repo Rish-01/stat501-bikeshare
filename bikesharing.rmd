@@ -177,6 +177,10 @@ day$season <- factor(day$season,
 
 day <- day[order(as.Date(day$dteday)), ]
 
+Since the p-value is less than the significance level of 0.05, we reject the null hypothesis. 
+There is sufficient statistical evidence to conclude that the mean number of daily bike rentals differs among at least two of the four seasons.
+
+
 ```
 # Descriptive statistics
 
@@ -214,6 +218,8 @@ SeasonHSD
 plot(SeasonHSD, las = 1)
 
 ```
+The Tukey post-hoc test indicates that five out of the six pairwise comparisons are statistically significant at the 0.05 significance level. 
+The only exception is the comparison between fall and spring, suggesting insufficient evidence of a difference in their mean daily bike rentals.
 
 # Normality of residuals
 ```{r}
@@ -226,6 +232,10 @@ qqnorm(res_anova,
 
 qqline(res_anova, col = "red", lwd = 2)
 ```
+Q-Q plot shows that most residuals approximately follow the reference line, with some deviations at the tails. 
+The histogram also shows a roughly bell-shaped distribution. 
+The normality assumption is reasonably satisfied, although minor deviations from normality exist.
+
 # Histogram of residuals
 
 ```{r}
@@ -259,6 +269,11 @@ oneway.test(cnt ~ season,
             data = day,
             var.equal = FALSE)
 ```
+Since the p-value is less than 0.05, we reject the null hypothesis. 
+Even without assuming equal variances, 
+there is sufficient statistical evidence that average daily bike rentals differ among seasons.
+This is consistent with the traditional ANOVA result.
+
 # pair compairsons , w/o assumption of equal variacne 
 ```{r}
 pairwise.t.test(day$cnt,
@@ -266,6 +281,9 @@ pairwise.t.test(day$cnt,
                 pool.sd = FALSE,
                 p.adjust.method = "holm")
 ```
+
+These results confirm the same pattern identified by the Tukey post-hoc test.
+
 # Scattered plot for temp
 
 ```{r}
@@ -303,3 +321,7 @@ xyplot(cnt ~ hum, data = day)
 
 xyplot(cnt ~ windspeed, data = day)
 ```
+Both the traditional one-way ANOVA and Welch's ANOVA indicate a statistically significant difference in average daily bike rentals among the four seasons.
+Summer has the highest average daily rentals, while winter has the lowest. Post-hoc pairwise comparisons reveal significant differences between all seasonal pairs except spring and fall. 
+Although the homogeneity of variance assumption is not fully satisfied, Welch's ANOVA and pairwise Welch t-tests with Holm adjustment produce conclusions consistent with the traditional ANOVA and Tukey post-hoc test. 
+These findings suggest that season is strongly associated with bike rental demand. However, potential temporal dependence between consecutive daily observations should be considered when interpreting the statistical results.
