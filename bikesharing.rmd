@@ -22,9 +22,49 @@ head(day)
 ```
 # Exploratory Data Analysis
 
-```{r}
+## Descriptive statistics
 
+One observation is one day. There are 731 days, and `temp`, `hum` and `windspeed` are normalized (no physical units).
+
+```{r}
+# Summary statistics for one numeric variable
+stats <- function(x) {
+  c(n = length(x), mean = mean(x), sd = sd(x), min = min(x),
+    Q1 = unname(quantile(x, 0.25)), median = median(x),
+    Q3 = unname(quantile(x, 0.75)), max = max(x))
+}
+
+sum(is.na(day))
+round(t(sapply(day[, c("cnt", "temp", "hum", "windspeed")], stats)), 3)
+
+# Daily rentals by day type (0 = non-working, 1 = working) and by year (0 = 2011, 1 = 2012)
+round(do.call(rbind, tapply(day$cnt, day$workingday, stats)), 1)
+round(do.call(rbind, tapply(day$cnt, day$yr, stats)), 1)
 ```
+
+Daily rentals average about 4,504 (median 4,548, SD 1,937) and range from 22 to 8,714. Working days (mean 4,585) and non-working days (mean 4,330) are similar. Mean rentals grew from 3,406 in 2011 to 5,600 in 2012. The minimum (29 October 2012) coincides with Hurricane Sandy, and one day records a humidity of 0, which is probably a recording error. Both days are kept.
+
+## Graphical analysis
+
+```{r}
+hist(day$cnt, main = "Distribution of Daily Rentals",
+     xlab = "Daily Rentals", col = "skyblue", border = "white")
+
+par(mfrow = c(1, 3))
+hist(day$temp, main = "Temperature", xlab = "Normalized", col = "orange", border = "white")
+hist(day$hum, main = "Humidity", xlab = "Normalized", col = "lightgreen", border = "white")
+hist(day$windspeed, main = "Wind Speed", xlab = "Normalized", col = "lightblue", border = "white")
+par(mfrow = c(1, 1))
+
+plot(as.Date(day$dteday), day$cnt, type = "l", col = "steelblue",
+     main = "Daily Bike Rentals, 2011-2012", xlab = "Date", ylab = "Daily Rentals")
+
+boxplot(cnt ~ workingday, data = day, names = c("Non-working", "Working"),
+        main = "Rentals by Day Type", xlab = "", ylab = "Daily Rentals",
+        col = c("gold", "lightblue"))
+```
+
+Rentals are roughly symmetric. Temperature has two broad peaks, humidity is slightly left-skewed and wind speed is right-skewed. The time plot shows a seasonal cycle and growth from 2011 to 2012. The working and non-working boxplots overlap heavily.
 
 
 # Simple Linear Regression
@@ -92,6 +132,21 @@ The residuals versus fitted values plot was examined to assess whether the resid
 
 Based on the diagnostic plots, the normality and constant variance assumptions are reasonably satisfied. 
 
+In more detail, the Q-Q plot departs from the line in the tails, and the spread of the residuals is smaller at low fitted values. Linearity is only approximate: residuals tend to be negative at both ends of the fitted values, suggesting demand levels off or falls on very hot days.
+
+### Independence
+
+```{r}
+plot(as.Date(day$dteday), res, type = "l", main = "Residuals over Time",
+     xlab = "Date", ylab = "Residuals")
+abline(h = 0, col = "red")
+
+# Correlation between residuals of consecutive days
+cor(res[-1], res[-length(res)])
+```
+
+The independence assumption is violated. Residuals of consecutive days are strongly correlated (0.77) and are mostly negative in 2011 and positive in 2012, so the standard errors and p-values are likely too optimistic.
+
 ```{r}
 # Display regression results
 summary(model)
@@ -137,6 +192,14 @@ An R-squared of 0.3937 suggests moderate explanatory power.Temperature explains 
 
 Other factors, such as season, humidity, weather conditions, holidays, and working days, may help explain the remaining variation.
 
+### Confidence interval for the slope
+
+```{r}
+confint(model, level = 0.95)
+```
+
+We are 95% confident that each 0.1 increase in normalized temperature is associated with about 604 to 724 more rentals per day on average.
+
 # Confidence intervals
 
 Null hypothesis:
@@ -158,6 +221,20 @@ result <- t.test(cnt ~ workingday,
 
 print(result)
 ```
+
+```{r}
+# Normality check for each group
+par(mfrow = c(1, 2))
+for (g in 0:1) {
+  qqnorm(day$cnt[day$workingday == g], pch = 19, col = "steelblue",
+         main = c("Non-working days", "Working days")[g + 1])
+  qqline(day$cnt[day$workingday == g], col = "red", lwd = 2)
+}
+par(mfrow = c(1, 1))
+```
+
+Both groups depart from normality mainly in the tails. With 231 non-working and 500 working days, the Central Limit Theorem makes the test on means reasonably robust. Welch's test does not assume equal variances. Independence is doubtful because these are consecutive days.
+
 p-value = 0.1101 > 0.05
 
 There is insufficient statistical evidence to conclude that average daily bike rentals differ between working and non-working days.
@@ -176,18 +253,11 @@ day$season <- factor(day$season,
                                 "Summer", "Fall"))
 
 day <- day[order(as.Date(day$dteday)), ]
-
-Since the p-value is less than the significance level of 0.05, we reject the null hypothesis. 
-There is sufficient statistical evidence to conclude that the mean number of daily bike rentals differs among at least two of the four seasons.
-
-
 ```
-# Descriptive statistics
+## Descriptive statistics by season
 
 ```{r}
-library(mosaic)
-
-favstats(~cnt | season, data = day)
+round(do.call(rbind, tapply(day$cnt, day$season, stats)), 1)
 ```
 
 # Seasonal boxplot
@@ -208,6 +278,9 @@ season_mod <- aov(cnt ~ season, data = day)
 
 summary(season_mod)
 ```
+Since the p-value is less than the significance level of 0.05, we reject the null hypothesis. 
+There is sufficient statistical evidence to conclude that the mean number of daily bike rentals differs among at least two of the four seasons.
+
 # Tukey post-hoc test
 
 ```{r}
@@ -284,9 +357,13 @@ pairwise.t.test(day$cnt,
 
 These results confirm the same pattern identified by the Tukey post-hoc test.
 
+# Correlation Analysis
+
 # Scattered plot for temp
 
 ```{r}
+library(lattice)
+
 xyplot(cnt ~ temp, data = day,
        main = "Temperature vs. Daily Bike Rentals",
        xlab = "Normalized Temperature",
@@ -321,7 +398,35 @@ xyplot(cnt ~ hum, data = day)
 
 xyplot(cnt ~ windspeed, data = day)
 ```
+
+```{r}
+for (v in c("temp", "hum", "windspeed")) print(cor.test(day[[v]], day$cnt))
+```
+
+Temperature has a moderately strong positive correlation with rentals (r = 0.627). Wind speed (r = -0.235) and humidity (r = -0.101) have weak negative correlations. All three are statistically significant, but correlation measures linear association only and does not imply causation.
+
+# Conclusions
+
+## Temperature
+
+There is a significant positive linear relationship between temperature and daily rentals. Temperature explains about 39% of the variation.
+
+## Working and non-working days
+
+There is insufficient evidence that average rentals differ between working and non-working days (p = 0.110). This does not show that the two means are equal.
+
+## Seasons
+
 Both the traditional one-way ANOVA and Welch's ANOVA indicate a statistically significant difference in average daily bike rentals among the four seasons.
 Summer has the highest average daily rentals, while winter has the lowest. Post-hoc pairwise comparisons reveal significant differences between all seasonal pairs except spring and fall. 
 Although the homogeneity of variance assumption is not fully satisfied, Welch's ANOVA and pairwise Welch t-tests with Holm adjustment produce conclusions consistent with the traditional ANOVA and Tukey post-hoc test. 
 These findings suggest that season is strongly associated with bike rental demand. However, potential temporal dependence between consecutive daily observations should be considered when interpreting the statistical results.
+
+## Limitations
+
+- Consecutive days are not independent, so p-values and intervals are likely optimistic.
+- Demand grew between 2011 and 2012, and the tests do not account for this.
+- Temperature and season overlap, so their effects should not be added together.
+- The data are observational and cover one city over two years, so they do not establish causation.
+
+With more data, we would add rainfall amounts, special events and station availability, cover more years and cities, and use multiple regression that includes year and season.
